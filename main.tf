@@ -3,11 +3,11 @@ terraform {
   required_providers {
     tailscale = {
       source  = "tailscale/tailscale"
-      version = "~> 0.21.1"
+      version = "~> 0"
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
-      version = "~> 4.0"
+      version = "~> 5"
     }
   }
 }
@@ -29,13 +29,13 @@ locals {
   ]
 }
 
-data "cloudflare_zone" "zone" {
+data "cloudflare_zones" "zone" {
   name = var.domain
 }
 
-resource "cloudflare_record" "ns_records" {
+resource "cloudflare_dns_record" "ns_records" {
   for_each = local.authoritative_nameservers
-  zone_id  = data.cloudflare_zone.zone.id
+  zone_id  = data.cloudflare_zones.zone.result[0].id
   name     = join(".", [var.domain_prefix, var.domain])
   content = join(".", [
     each.key,
@@ -43,11 +43,12 @@ resource "cloudflare_record" "ns_records" {
     var.domain
   ])
   type = "NS"
+  ttl  = "3600"
 }
 
-resource "cloudflare_record" "a_records" {
+resource "cloudflare_dns_record" "a_records" {
   for_each = local.authoritative_nameservers
-  zone_id  = data.cloudflare_zone.zone.id
+  zone_id  = data.cloudflare_zones.zone.result[0].id
   name = join(".", [
     each.key,
     var.domain_prefix,
@@ -56,11 +57,12 @@ resource "cloudflare_record" "a_records" {
   content = each.value.addresses[0]
   type    = "A"
   proxied = false
+  ttl     = "3600"
 }
 
-resource "cloudflare_record" "aaaa_records" {
+resource "cloudflare_dns_record" "aaaa_records" {
   for_each = local.authoritative_nameservers
-  zone_id  = data.cloudflare_zone.zone.id
+  zone_id  = data.cloudflare_zones.zone.result[0].id
   name = join(".", [
     each.key,
     var.domain_prefix,
@@ -69,6 +71,7 @@ resource "cloudflare_record" "aaaa_records" {
   content = each.value.addresses[1]
   type    = "AAAA"
   proxied = false
+  ttl     = "3600"
 }
 
 resource "tailscale_dns_nameservers" "tailscale_nameservers" {
